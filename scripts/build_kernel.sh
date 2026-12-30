@@ -44,6 +44,9 @@ test -f drivers/kernelsu/ksu419_selinux_stub.c
 grep -q 'ksu419 injector' drivers/kernelsu/runtime/ksud_integration.c
 grep -q 'ksu419_sid_retry_fn' drivers/kernelsu/selinux/selinux.c
 
+echo "==== 3a. Fix stale mmap_sem field references in huge_mm.h (mmap_lock rename) ===="
+sed -i 's|&vma->vm_mm->mmap_sem|&vma->vm_mm->mmap_lock|g' include/linux/huge_mm.h
+
 echo "==== 3b. Makefile warning-flag compatibility for clang 14 ===="
 sed -i 's|KBUILD_CFLAGS += -Wno-cast-function-type-strict|KBUILD_CFLAGS += $(call cc-option,-Wno-cast-function-type-strict)|g' scripts/Makefile.extrawarn
 sed -i 's|KBUILD_CFLAGS += -Wno-enum-compare-conditional|KBUILD_CFLAGS += $(call cc-option,-Wno-enum-compare-conditional)|g' scripts/Makefile.extrawarn
@@ -87,6 +90,8 @@ bash scripts/config --file out/.config \
   --set-val KSU y \
   -d KPM \
   -d CC_WERROR \
+  -d TRANSPARENT_HUGEPAGE \
+  -d TRANSPARENT_HUGE_PAGECACHE \
   -d LOCALVERSION_AUTO \
   --set-str LOCALVERSION "-Grass-perf"
 
