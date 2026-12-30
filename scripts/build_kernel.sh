@@ -44,6 +44,13 @@ test -f drivers/kernelsu/ksu419_selinux_stub.c
 grep -q 'ksu419 injector' drivers/kernelsu/runtime/ksud_integration.c
 grep -q 'ksu419_sid_retry_fn' drivers/kernelsu/selinux/selinux.c
 
+echo "==== 3b. Makefile warning-flag compatibility for clang 14 ===="
+sed -i 's|KBUILD_CFLAGS += -Wno-cast-function-type-strict|KBUILD_CFLAGS += $(call cc-option,-Wno-cast-function-type-strict)|g' scripts/Makefile.extrawarn
+sed -i 's|KBUILD_CFLAGS += -Wno-enum-compare-conditional|KBUILD_CFLAGS += $(call cc-option,-Wno-enum-compare-conditional)|g' scripts/Makefile.extrawarn
+sed -i 's|KBUILD_CFLAGS += -Wno-enum-enum-conversion|KBUILD_CFLAGS += $(call cc-option,-Wno-enum-enum-conversion)|g' scripts/Makefile.extrawarn
+sed -i 's|CLANG_FLAGS += -Werror=unknown-warning-option|CLANG_FLAGS += -Wno-error=unknown-warning-option|g' Makefile
+grep -n 'cast-function-type-strict\|unknown-warning-option' scripts/Makefile.extrawarn Makefile || true
+
 echo "==== 4. Download AOSP clang r450784d (fallback r450784e) ===="
 TC=""
 for rel in clang-r450784d clang-r450784e; do
@@ -79,6 +86,7 @@ bash scripts/config --file out/.config \
   -e KALLSYMS -e KALLSYMS_ALL -e EXT4_FS \
   --set-val KSU y \
   -d KPM \
+  -d CC_WERROR \
   -d LOCALVERSION_AUTO \
   --set-str LOCALVERSION "-Grass-perf"
 
@@ -109,9 +117,19 @@ grep -E '^CONFIG_(KSU|KPM|KPROBES|KRETPROBES|LTO|LTO_CLANG|THINLTO|LTO_NONE|LOCA
 grep -q '^CONFIG_KSU=y' out/.config || { echo "CONFIG_KSU is not builtin y!"; exit 1; }
 grep -q '^CONFIG_KPROBES=y' out/.config || { echo "CONFIG_KPROBES not enabled!"; exit 1; }
 
-echo "==== 7. Compile Image ===="
+echo "==== 7. Early compile check: drivers/kernelsu first (fast feedback) ===="
 export KBUILD_BUILD_USER="nobody"
 export KBUILD_BUILD_HOST="android-build"
+make "${MAKE_ARGS[@]}" -j"$(nproc)" prepare
+make "${MAKE_ARGS[@]}" -j"$(nproc)" security/selinux/
+if ! make "${MAKE_ARGS[@]}" -k -j"$(nproc)" drivers/kernelsu/ > "$WS/work/ksu_check.log" 2>&1; then
+  echo "==== drivers/kernelsu failed to compile; error lines below ===="
+  grep -E "error:|fatal error" "$WS/work/ksu_check.log" | head -80 || true
+  exit 1
+fi
+echo "drivers/kernelsu compiled OK; continuing full Image link..."
+
+echo "==== 8. Compile full Image ===="
 make "${MAKE_ARGS[@]}" -j"$(nproc)" Image 2>&1 | tee "$WS/work/build.log"
 
 REL="$(cat out/include/config/kernel.release)"
