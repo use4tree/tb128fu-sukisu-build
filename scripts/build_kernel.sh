@@ -87,6 +87,7 @@ gunzip -c "$WS/base/config.stock.gz" > out/.config
 bash scripts/config --file out/.config \
   -e KPROBES -e KRETPROBES \
   -e KALLSYMS -e KALLSYMS_ALL -e EXT4_FS \
+  -e ANDROID_VENDOR_HOOKS \
   --set-val KSU y \
   -d KPM \
   -d CC_WERROR \
@@ -121,6 +122,7 @@ echo "==== 6. Verify final .config ===="
 grep -E '^CONFIG_(KSU|KPM|KPROBES|KRETPROBES|LTO|LTO_CLANG|THINLTO|LTO_NONE|LOCALVERSION|KALLSYMS_ALL|EROFS_FS|F2FS_FS)=' out/.config || true
 grep -q '^CONFIG_KSU=y' out/.config || { echo "CONFIG_KSU is not builtin y!"; exit 1; }
 grep -q '^CONFIG_KPROBES=y' out/.config || { echo "CONFIG_KPROBES not enabled!"; exit 1; }
+grep -q '^CONFIG_ANDROID_VENDOR_HOOKS=y' out/.config || { echo "ANDROID_VENDOR_HOOKS not enabled!"; exit 1; }
 
 echo "==== 7. Early compile check: drivers/kernelsu first (fast feedback) ===="
 export KBUILD_BUILD_USER="nobody"
